@@ -6,8 +6,8 @@ to delivered, wishlist items and review purchases. Approved sellers manage their
 sales, and administrators moderate sellers, listings, categories, users, orders and refunds.
 
 - **Live app:** replace with your deployed Vercel URL
-- **Frontend repository:** https://github.com/MohamadOmarFaruk/PizzaHub-Frontend
-- **Backend repository:** https://github.com/MohamadOmarFaruk/PizzaHub
+- **Frontend repository:** https://github.com/MohamadOmarFaruk/Bechedao-Frontend
+- **Backend repository:** https://github.com/MohamadOmarFaruk/Bechedao-Backend
 - **Backend API:** configured through `NEXT_PUBLIC_APP_API_URL`
 
 > This Next.js app is the **UI and auth layer only**. Better Auth runs here (at `/api/auth/*`), and
@@ -111,8 +111,8 @@ MongoDB driver · Framer Motion · Lucide icons · React Hot Toast · custom SVG
 ### 1. Install
 
 ```bash
-git clone https://github.com/MohamadOmarFaruk/PizzaHub-Frontend.git
-cd PizzaHub-Frontend
+git clone https://github.com/MohamadOmarFaruk/Bechedao-Frontend.git
+cd Bechedao-Frontend
 npm install
 ```
 
