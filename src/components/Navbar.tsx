@@ -12,6 +12,7 @@ import {
   Menu,
   Package,
   Search,
+  ShoppingCart,
   Sparkles,
   Store,
   UserRound,
@@ -27,10 +28,13 @@ import {
 } from "@/components/ui/sheet";
 import { authClient, useSession, type SessionUser } from "@/lib/auth-client";
 import {
+  CART_EVENT,
   WISHLIST_EVENT,
   api,
   clearTokenCache,
   ordersHrefForRole,
+  type Order,
+  type Paged,
 } from "@/lib/bechedaw";
 import { cn } from "@/lib/utils";
 
@@ -70,6 +74,7 @@ export default function Navbar() {
   const [signingOut, setSigningOut] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [wishlistCount, setWishlistCount] = useState(0);
+  const [cartCount, setCartCount] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);
   const userId = user?.id;
 
@@ -102,6 +107,36 @@ export default function Navbar() {
     return () => {
       cancelled = true;
       window.removeEventListener(WISHLIST_EVENT, onWishlistChange);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [userId, pathname]);
+
+  // Cart = the signed-in buyer's pending unpaid orders (reserved items).
+  useEffect(() => {
+    if (!userId) {
+      setCartCount(0);
+      return;
+    }
+    let cancelled = false;
+    const loadCart = () => {
+      api<Paged<Order>>("/api/orders/my?status=pending&limit=50")
+        .then((res) => {
+          if (cancelled) return;
+          const pending = (res.data || []).filter(
+            (order) => order.status === "pending" && order.paymentStatus === "unpaid",
+          );
+          setCartCount(pending.length);
+        })
+        .catch(() => undefined);
+    };
+    loadCart();
+    const onCartChange = () => loadCart();
+    const onFocus = () => loadCart();
+    window.addEventListener(CART_EVENT, onCartChange);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(CART_EVENT, onCartChange);
       window.removeEventListener("focus", onFocus);
     };
   }, [userId, pathname]);
@@ -242,6 +277,25 @@ export default function Navbar() {
 
           {!isPending && user && (
             <>
+              {user.role !== "admin" && (
+                <Link
+                  href="/dashboard/user/cart"
+                  aria-label={
+                    cartCount > 0
+                      ? `Cart (${cartCount} ${cartCount === 1 ? "item" : "items"})`
+                      : "Cart"
+                  }
+                  title="Cart"
+                  className="relative hidden size-9 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:border-primary/40 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:inline-flex"
+                >
+                  <ShoppingCart className="size-4" aria-hidden="true" />
+                  {cartCount > 0 && (
+                    <span className="absolute -top-1 -right-1 inline-flex min-w-[1.15rem] items-center justify-center rounded-full bg-primary px-1 text-[0.62rem] leading-[1.15rem] font-bold text-primary-foreground ring-2 ring-background">
+                      {cartCount > 9 ? "9+" : cartCount}
+                    </span>
+                  )}
+                </Link>
+              )}
               <Link
                 href="/dashboard/user/wishlist"
                 aria-label={
@@ -334,6 +388,21 @@ export default function Navbar() {
                     <Package className="size-4 text-muted-foreground" aria-hidden="true" />
                     {ordersLabel(user)}
                   </Link>
+                  {user.role !== "admin" && (
+                    <Link
+                      href="/dashboard/user/cart"
+                      role="menuitem"
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground transition hover:bg-muted"
+                    >
+                      <ShoppingCart className="size-4 text-muted-foreground" aria-hidden="true" />
+                      My cart
+                      {cartCount > 0 && (
+                        <span className="ml-auto rounded-full bg-primary px-2 py-0.5 text-[0.65rem] font-semibold text-primary-foreground">
+                          {cartCount}
+                        </span>
+                      )}
+                    </Link>
+                  )}
                   <Link
                     href="/dashboard/user/wishlist"
                     role="menuitem"
@@ -483,6 +552,21 @@ export default function Navbar() {
                       <Package className="size-4 text-muted-foreground" aria-hidden="true" />
                       {ordersLabel(user)}
                     </Link>
+                    {user.role !== "admin" && (
+                      <Link
+                        href="/dashboard/user/cart"
+                        onClick={() => setMobileOpen(false)}
+                        className="flex items-center gap-2 rounded-xl border border-border px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-muted"
+                      >
+                        <ShoppingCart className="size-4 text-muted-foreground" aria-hidden="true" />
+                        My cart
+                        {cartCount > 0 && (
+                          <span className="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-[0.65rem] font-semibold text-primary-foreground">
+                            {cartCount}
+                          </span>
+                        )}
+                      </Link>
+                    )}
                     <Link
                       href="/dashboard/user/wishlist"
                       onClick={() => setMobileOpen(false)}

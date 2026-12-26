@@ -9,10 +9,12 @@ import {
   LayoutDashboard,
   Package,
   ShoppingBag,
+  ShoppingCart,
 } from "lucide-react";
 import StatusBadge, { orderStatusBadge } from "@/components/StatusBadge";
 import { useSession } from "@/lib/auth-client";
 import {
+  CART_EVENT,
   WISHLIST_EVENT,
   api,
   formatDate,
@@ -41,17 +43,24 @@ export default function HomeUserPanel() {
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [wishlist, setWishlist] = useState<Listing[]>([]);
+  const [cart, setCart] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
     if (!userId) return;
     try {
-      const [ordersRes, wishRes] = await Promise.all([
+      const [ordersRes, wishRes, cartRes] = await Promise.all([
         api<Paged<Order>>("/api/orders/my?limit=3").catch(() => null),
         api<{ data?: Listing[] }>("/api/wishlist").catch(() => null),
+        api<Paged<Order>>("/api/orders/my?status=pending&limit=50").catch(() => null),
       ]);
       setOrders(ordersRes?.data || []);
       setWishlist(wishRes?.data || []);
+      setCart(
+        (cartRes?.data || []).filter(
+          (order) => order.status === "pending" && order.paymentStatus === "unpaid",
+        ),
+      );
     } catch {
       // Home page shortcut panel fails quietly; the dashboards remain the source of truth.
     }
@@ -61,6 +70,7 @@ export default function HomeUserPanel() {
     if (!userId) {
       setOrders([]);
       setWishlist([]);
+      setCart([]);
       return;
     }
     let cancelled = false;
@@ -72,9 +82,11 @@ export default function HomeUserPanel() {
       void load();
     };
     window.addEventListener(WISHLIST_EVENT, onChange);
+    window.addEventListener(CART_EVENT, onChange);
     return () => {
       cancelled = true;
       window.removeEventListener(WISHLIST_EVENT, onChange);
+      window.removeEventListener(CART_EVENT, onChange);
     };
   }, [userId, load]);
 
@@ -85,8 +97,17 @@ export default function HomeUserPanel() {
   const ordersLabel =
     role === "admin" ? "All orders" : role === "seller" ? "My purchases" : "My orders";
   const wishlistLink = "/dashboard/user/wishlist";
+  const cartLink = "/dashboard/user/cart";
   const firstName = (user.name || "there").split(" ")[0];
-  const hasContent = orders.length > 0 || wishlist.length > 0;
+  const hasContent = orders.length > 0 || wishlist.length > 0 || cart.length > 0;
+  const cartTotal = cart.reduce((sum, order) => sum + (Number(order.amount) || 0), 0);
+  const cartTitles = cart
+    .map((order) => order.listing?.title)
+    .filter((title): title is string => Boolean(title));
+  const cartSummary =
+    cartTitles.length > 0
+      ? `${cartTitles.slice(0, 2).join(", ")}${cartTitles.length > 2 ? ` +${cartTitles.length - 2} more` : ""} · ${money(cartTotal)} due`
+      : `${cart.length} reserved item${cart.length === 1 ? "" : "s"} · ${money(cartTotal)} due`;
 
   return (
     <section className="container-page pt-8 lg:pt-10" aria-label="Your Bechedaw activity">
@@ -110,6 +131,38 @@ export default function HomeUserPanel() {
             <ArrowRight className="size-3.5" aria-hidden="true" />
           </Link>
         </div>
+
+        {role !== "admin" && (
+          <div className="relative mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/15 bg-primary/5 px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                <ShoppingCart className="size-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-foreground">
+                  My cart
+                  {!loading && cart.length > 0
+                    ? ` · ${cart.length} item${cart.length === 1 ? "" : "s"} reserved`
+                    : " · empty"}
+                </p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {loading && cart.length === 0
+                    ? "Checking your cart…"
+                    : cart.length > 0
+                      ? cartSummary
+                      : "Tap “Add to cart” on any live listing to reserve it here until you pay."}
+                </p>
+              </div>
+            </div>
+            <Link
+              href={cartLink}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:bg-accent"
+            >
+              View cart
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+        )}
 
         <div className="relative mt-5 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
           {/* Recent orders */}
@@ -285,7 +338,7 @@ export default function HomeUserPanel() {
 
         {!loading && !hasContent && role !== "admin" && (
           <p className="relative mt-4 text-xs text-muted-foreground">
-            Tip: hearts on listings save items here, and every checkout shows up under your orders.
+            Tip: hearts save listings to your wishlist, “Add to cart” reserves them for you, and every checkout shows up under your orders.
           </p>
         )}
       </div>

@@ -630,6 +630,15 @@ export function ordersHrefForRole(role?: string | null) {
   return "/dashboard/user/orders";
 }
 
+/** Fired whenever the cart (pending unpaid orders) changes. */
+export const CART_EVENT = "bechedaw:cart-updated";
+
+export function notifyCartUpdated() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(CART_EVENT));
+  }
+}
+
 /* ------------------------------- Helpers -------------------------------- */
 
 function readAsDataUrl(file: File): Promise<string> {

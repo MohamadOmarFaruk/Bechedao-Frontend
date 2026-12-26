@@ -25,6 +25,7 @@ import {
   RefreshCw,
   ShieldAlert,
   ShoppingBag,
+  ShoppingCart,
   Star,
   Store,
   Tags,
@@ -56,6 +57,7 @@ const NAV_ITEMS: Record<ShellRole, NavItem[]> = {
   user: [
     { label: "Overview", href: "/dashboard/user", icon: LayoutDashboard, exact: true },
     { label: "My orders", href: "/dashboard/user/orders", icon: Package },
+    { label: "My cart", href: "/dashboard/user/cart", icon: ShoppingCart },
     { label: "Wishlist", href: "/dashboard/user/wishlist", icon: Heart },
     { label: "My reviews", href: "/dashboard/user/reviews", icon: Star },
     { label: "Become a seller", href: "/dashboard/user/become-seller", icon: Store },

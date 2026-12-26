@@ -1,9 +1,20 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { Heart, ImageOff, MapPin, Sparkles } from "lucide-react";
-import type { Listing } from "@/lib/bechedaw";
-import { CONDITION_LABELS, money } from "@/lib/bechedaw";
+import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
+import { Heart, ImageOff, Loader2, MapPin, ShoppingCart, Sparkles } from "lucide-react";
+import { useSession } from "@/lib/auth-client";
+import type { Listing, Order, Paged } from "@/lib/bechedaw";
+import {
+  ApiError,
+  CONDITION_LABELS,
+  api,
+  errorMessage,
+  money,
+  notifyCartUpdated,
+} from "@/lib/bechedaw";
 import { cn } from "@/lib/utils";
 import StatusBadge, { listingStatusBadge } from "@/components/StatusBadge";
 
@@ -24,6 +35,53 @@ export default function ListingCard({
   const isLive = ["approved", "active"].includes(listing.status);
   const statusInfo = listingStatusBadge(listing.status);
   const isSold = listing.status === "sold";
+
+  const router = useRouter();
+  const { data: session } = useSession();
+  const userId = session?.user?.id;
+  const [addingToCart, setAddingToCart] = useState(false);
+
+  const addToCart = async () => {
+    if (addingToCart) return;
+    if (!userId) {
+      toast("Sign in to add items to your cart.");
+      router.push(`/login?next=${encodeURIComponent(`/listings/${listing.id}`)}`);
+      return;
+    }
+    setAddingToCart(true);
+    try {
+      await api<{ data: Order }>("/api/orders", {
+        method: "POST",
+        body: JSON.stringify({ listingId: listing.id }),
+      });
+      notifyCartUpdated();
+      toast.success("Added to cart. Pay from your cart whenever you are ready.");
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "LISTING_RESERVED") {
+        // The listing may already be reserved by this buyer's own cart item.
+        try {
+          const mine = await api<Paged<Order>>("/api/orders/my?status=pending&limit=50");
+          const already = (mine.data || []).some(
+            (order) => order.listingId === listing.id && order.paymentStatus === "unpaid",
+          );
+          if (already) {
+            notifyCartUpdated();
+            toast("This item is already in your cart.");
+          } else {
+            toast.error("Someone else is currently checking out this item. Please try again later.");
+          }
+        } catch {
+          toast.error("This item is already reserved by another order.");
+        }
+      } else if (err instanceof ApiError) {
+        toast.error(err.message);
+      } else {
+        toast.error(errorMessage(err, "Could not add this item to your cart."));
+      }
+    } finally {
+      setAddingToCart(false);
+    }
+  };
 
   return (
     <article
@@ -121,6 +179,26 @@ export default function ListingCard({
               : "New seller"}
           </span>
         </div>
+
+        {isLive ? (
+          <button
+            type="button"
+            onClick={() => void addToCart()}
+            disabled={addingToCart}
+            className="mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+          >
+            {addingToCart ? (
+              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <ShoppingCart className="size-3.5" aria-hidden="true" />
+            )}
+            {addingToCart ? "Adding to cart…" : "Add to cart"}
+          </button>
+        ) : isSold ? (
+          <span className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-xl border border-border bg-muted text-xs font-semibold text-muted-foreground">
+            Sold
+          </span>
+        ) : null}
       </div>
     </article>
   );
