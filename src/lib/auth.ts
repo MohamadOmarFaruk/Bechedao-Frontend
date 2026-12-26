@@ -211,8 +211,8 @@ function createAuth() {
     plugins: [
       jwt({
         jwt: {
-          issuer: process.env.AUTH_JWT_ISSUER || "bechedaw",
-          audience: process.env.AUTH_JWT_AUDIENCE || "bechedaw-api",
+          issuer: (process.env.AUTH_JWT_ISSUER || "bechedaw").trim(),
+          audience: (process.env.AUTH_JWT_AUDIENCE || "bechedaw-api").trim(),
           expirationTime: "1h",
           definePayload: ({ user }) => ({ email: user.email }),
         },
