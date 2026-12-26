@@ -6,11 +6,14 @@ import { usePathname, useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
   ChevronDown,
+  Heart,
   LayoutDashboard,
   LogOut,
   Menu,
+  Package,
   Search,
   Sparkles,
+  Store,
   UserRound,
 } from "lucide-react";
 import Logo from "@/components/Logo";
@@ -23,7 +26,12 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { authClient, useSession, type SessionUser } from "@/lib/auth-client";
-import { clearTokenCache } from "@/lib/bechedaw";
+import {
+  WISHLIST_EVENT,
+  api,
+  clearTokenCache,
+  ordersHrefForRole,
+} from "@/lib/bechedaw";
 import { cn } from "@/lib/utils";
 
 const NAV_LINKS = [
@@ -40,6 +48,16 @@ function dashboardHref(user: SessionUser) {
   return "/dashboard/user";
 }
 
+function profileHref(user: SessionUser) {
+  return user.role === "seller" ? "/dashboard/seller/profile" : "/dashboard/user/profile";
+}
+
+function ordersLabel(user: SessionUser) {
+  if (user.role === "admin") return "All orders";
+  if (user.role === "seller") return "My purchases";
+  return "My orders";
+}
+
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
@@ -51,7 +69,9 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [wishlistCount, setWishlistCount] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);
+  const userId = user?.id;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -59,6 +79,32 @@ export default function Navbar() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  // Keep the wishlist badge in the navbar in sync with saves/removals anywhere in the app.
+  useEffect(() => {
+    if (!userId) {
+      setWishlistCount(0);
+      return;
+    }
+    let cancelled = false;
+    const loadCount = () => {
+      api<{ ids?: string[] }>("/api/wishlist")
+        .then((res) => {
+          if (!cancelled) setWishlistCount((res.ids || []).length);
+        })
+        .catch(() => undefined);
+    };
+    loadCount();
+    const onWishlistChange = () => loadCount();
+    const onFocus = () => loadCount();
+    window.addEventListener(WISHLIST_EVENT, onWishlistChange);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(WISHLIST_EVENT, onWishlistChange);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [userId, pathname]);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -194,6 +240,36 @@ export default function Navbar() {
 
           <ThemeToggle />
 
+          {!isPending && user && (
+            <>
+              <Link
+                href="/dashboard/user/wishlist"
+                aria-label={
+                  wishlistCount > 0
+                    ? `Wishlist (${wishlistCount} saved)`
+                    : "Wishlist"
+                }
+                title="Wishlist"
+                className="relative hidden size-9 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:border-primary/40 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:inline-flex"
+              >
+                <Heart className="size-4" aria-hidden="true" />
+                {wishlistCount > 0 && (
+                  <span className="absolute -top-1 -right-1 inline-flex min-w-[1.15rem] items-center justify-center rounded-full bg-marigold px-1 text-[0.62rem] leading-[1.15rem] font-bold text-[#1d1403] ring-2 ring-background">
+                    {wishlistCount > 9 ? "9+" : wishlistCount}
+                  </span>
+                )}
+              </Link>
+              <Link
+                href={ordersHrefForRole(user.role)}
+                aria-label={ordersLabel(user)}
+                title={ordersLabel(user)}
+                className="relative hidden size-9 items-center justify-center rounded-full border border-border bg-card text-foreground transition hover:border-primary/40 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:inline-flex"
+              >
+                <Package className="size-4" aria-hidden="true" />
+              </Link>
+            </>
+          )}
+
           {!isPending && user && <NotificationBell role={user.role} />}
 
           {isPending ? (
@@ -251,16 +327,43 @@ export default function Navbar() {
                     Dashboard
                   </Link>
                   <Link
-                    href={
-                      user.role === "admin" || user.role === "seller"
-                        ? "/dashboard/user/profile"
-                        : "/dashboard/user/profile"
-                    }
+                    href={ordersHrefForRole(user.role)}
+                    role="menuitem"
+                    className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground transition hover:bg-muted"
+                  >
+                    <Package className="size-4 text-muted-foreground" aria-hidden="true" />
+                    {ordersLabel(user)}
+                  </Link>
+                  <Link
+                    href="/dashboard/user/wishlist"
+                    role="menuitem"
+                    className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground transition hover:bg-muted"
+                  >
+                    <Heart className="size-4 text-muted-foreground" aria-hidden="true" />
+                    Wishlist
+                    {wishlistCount > 0 && (
+                      <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-[0.65rem] font-semibold text-accent-foreground">
+                        {wishlistCount}
+                      </span>
+                    )}
+                  </Link>
+                  {user.role === "seller" && (
+                    <Link
+                      href="/dashboard/seller/listings"
+                      role="menuitem"
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground transition hover:bg-muted"
+                    >
+                      <Store className="size-4 text-muted-foreground" aria-hidden="true" />
+                      My listings
+                    </Link>
+                  )}
+                  <Link
+                    href={profileHref(user)}
                     role="menuitem"
                     className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground transition hover:bg-muted"
                   >
                     <UserRound className="size-4 text-muted-foreground" aria-hidden="true" />
-                    Profile
+                    Profile settings
                   </Link>
                   <button
                     type="button"
@@ -371,6 +474,47 @@ export default function Navbar() {
                     <LayoutDashboard className="size-4" aria-hidden="true" />
                     Go to dashboard
                   </Link>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Link
+                      href={ordersHrefForRole(user.role)}
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center gap-2 rounded-xl border border-border px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-muted"
+                    >
+                      <Package className="size-4 text-muted-foreground" aria-hidden="true" />
+                      {ordersLabel(user)}
+                    </Link>
+                    <Link
+                      href="/dashboard/user/wishlist"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center gap-2 rounded-xl border border-border px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-muted"
+                    >
+                      <Heart className="size-4 text-muted-foreground" aria-hidden="true" />
+                      Wishlist
+                      {wishlistCount > 0 && (
+                        <span className="ml-auto rounded-full bg-accent px-1.5 py-0.5 text-[0.65rem] font-semibold text-accent-foreground">
+                          {wishlistCount}
+                        </span>
+                      )}
+                    </Link>
+                    {user.role === "seller" && (
+                      <Link
+                        href="/dashboard/seller/listings"
+                        onClick={() => setMobileOpen(false)}
+                        className="flex items-center gap-2 rounded-xl border border-border px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-muted"
+                      >
+                        <Store className="size-4 text-muted-foreground" aria-hidden="true" />
+                        My listings
+                      </Link>
+                    )}
+                    <Link
+                      href={profileHref(user)}
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center gap-2 rounded-xl border border-border px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-muted"
+                    >
+                      <UserRound className="size-4 text-muted-foreground" aria-hidden="true" />
+                      Profile settings
+                    </Link>
+                  </div>
                   <button
                     type="button"
                     onClick={handleSignOut}

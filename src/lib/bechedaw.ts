@@ -614,6 +614,22 @@ export function errorMessage(error: unknown, fallback = "Something went wrong. P
   return fallback;
 }
 
+/** Fired whenever the signed-in user saves or removes a wishlist item. */
+export const WISHLIST_EVENT = "bechedaw:wishlist-updated";
+
+export function notifyWishlistUpdated() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(WISHLIST_EVENT));
+  }
+}
+
+/** Role-aware landing page for the "orders" quick links. */
+export function ordersHrefForRole(role?: string | null) {
+  if (role === "admin") return "/dashboard/admin/orders";
+  if (role === "seller") return "/dashboard/seller/purchases";
+  return "/dashboard/user/orders";
+}
+
 /* ------------------------------- Helpers -------------------------------- */
 
 function readAsDataUrl(file: File): Promise<string> {

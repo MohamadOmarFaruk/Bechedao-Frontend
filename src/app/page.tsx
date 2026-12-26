@@ -23,7 +23,8 @@ import {
   Truck,
   Wallet,
 } from "lucide-react";
-import ListingCard from "@/components/ListingCard";
+import HomeListingGrid from "@/components/HomeListingGrid";
+import HomeUserPanel from "@/components/HomeUserPanel";
 import AskAssistantButton from "@/components/AskAssistantButton";
 import StarRating from "@/components/StarRating";
 import EmptyState from "@/components/EmptyState";
@@ -307,6 +308,9 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* ---------------------- Signed-in shortcuts -------------------------- */}
+      <HomeUserPanel />
+
       {/* ----------------------------- Categories ---------------------------- */}
       <section className="container-page py-14 lg:py-16">
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -402,11 +406,7 @@ export default async function HomePage() {
           </div>
 
           {featured.length > 0 ? (
-            <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {featured.slice(0, 8).map((listing) => (
-                <ListingCard key={listing.id} listing={listing} />
-              ))}
-            </div>
+            <HomeListingGrid listings={featured.slice(0, 8)} className="mt-8" />
           ) : (
             <EmptyState
               className="mt-8"
@@ -445,11 +445,7 @@ export default async function HomePage() {
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </div>
-          <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {freshItems.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} />
-            ))}
-          </div>
+          <HomeListingGrid listings={freshItems} className="mt-8" />
         </section>
       )}
 

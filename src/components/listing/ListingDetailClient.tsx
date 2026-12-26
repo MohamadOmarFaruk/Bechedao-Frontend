@@ -42,6 +42,7 @@ import {
   formatDate,
   formatNumber,
   money,
+  notifyWishlistUpdated,
   startCheckout,
   type ListingDetails,
   type Order,
@@ -115,6 +116,7 @@ export default function ListingDetailClient({ listingId }: { listingId: string }
       });
       const nowSaved = res.data?.wishlisted ?? !wishlisted;
       setWishlisted(nowSaved);
+      notifyWishlistUpdated();
       toast.success(nowSaved ? "Saved to your wishlist." : "Removed from your wishlist.");
     } catch (err) {
       toast.error(errorMessage(err, "Could not update your wishlist."));

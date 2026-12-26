@@ -12,6 +12,7 @@ import { ListingGridSkeleton } from "@/components/Skeleton";
 import {
   api,
   errorMessage,
+  notifyWishlistUpdated,
   type Listing,
 } from "@/lib/bechedaw";
 import { primaryButtonClass, secondaryButtonClass } from "@/components/form-styles";
@@ -55,6 +56,7 @@ export default function UserWishlistPage() {
       await api(`/api/wishlist/${listing.id}`, { method: "DELETE" });
       setListings((current) => current.filter((item) => item.id !== listing.id));
       setIds((current) => current.filter((id) => id !== listing.id));
+      notifyWishlistUpdated();
       toast.success("Removed from wishlist.");
     } catch (err) {
       toast.error(errorMessage(err, "Could not remove that item."));

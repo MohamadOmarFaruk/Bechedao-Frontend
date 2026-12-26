@@ -25,6 +25,7 @@ import {
   LISTING_CONDITIONS,
   api,
   errorMessage,
+  notifyWishlistUpdated,
   type Category,
   type Listing,
   type Paged,
@@ -181,6 +182,7 @@ export default function BrowseClient() {
         else next.delete(listing.id);
         return next;
       });
+      notifyWishlistUpdated();
       toast.success(nowSaved ? "Saved to your wishlist." : "Removed from your wishlist.");
     } catch (err) {
       toast.error(errorMessage(err, "Could not update your wishlist."));
