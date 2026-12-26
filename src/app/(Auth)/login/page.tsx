@@ -56,8 +56,9 @@ function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next") || params.get("callbackUrl"));
+  const justRegistered = params.get("registered") === "1";
 
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(params.get("email") || "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -141,6 +142,14 @@ function LoginForm() {
       }
     >
       <form onSubmit={submit} className="space-y-4" noValidate>
+        {justRegistered && (
+          <div
+            role="status"
+            className="rounded-xl border border-primary/25 bg-primary/8 px-3.5 py-2.5 text-sm text-foreground"
+          >
+            Your account is ready. Sign in with your email and password to continue.
+          </div>
+        )}
         <div className="space-y-1.5">
           <label htmlFor="login-email" className={labelClass}>
             Email address

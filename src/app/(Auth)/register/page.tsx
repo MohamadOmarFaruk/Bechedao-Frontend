@@ -18,9 +18,8 @@ import {
   UserRound,
 } from "lucide-react";
 import AuthShell from "@/components/auth/AuthShell";
-import { signIn, signUp } from "@/lib/auth-client";
+import { signIn, signOut, signUp } from "@/lib/auth-client";
 import { clearTokenCache } from "@/lib/bechedaw";
-import { dashboardHomeForRole } from "@/components/dashboard/DashboardShell";
 import { inputClass, labelClass } from "@/components/form-styles";
 import { cn } from "@/lib/utils";
 
@@ -101,12 +100,23 @@ function RegisterForm() {
       }
 
       clearTokenCache();
+      // Better Auth signs new accounts in immediately. End that session so new
+      // users land on the login page and sign in explicitly.
+      try {
+        await signOut();
+      } catch {
+        // Even if sign-out hiccups, the redirect below still sends them to login.
+      }
+      clearTokenCache();
       toast.success(
         role === "seller"
-          ? "Seller account created — complete your application to get approved."
-          : "Welcome to Bechedaw!",
+          ? "Seller account created. Sign in to complete your application."
+          : "Account created. Sign in to continue.",
       );
-      router.replace(next || dashboardHomeForRole(role));
+      const loginParams = new URLSearchParams({ registered: "1" });
+      if (next) loginParams.set("next", next);
+      loginParams.set("email", email.trim());
+      router.replace(`/login?${loginParams.toString()}`);
       router.refresh();
     } catch {
       setError("Could not create your account. Please try again.");
