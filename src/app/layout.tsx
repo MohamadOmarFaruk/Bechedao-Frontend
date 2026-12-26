@@ -1,27 +1,40 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Outfit } from "next/font/google";
+import { Figtree, Fraunces } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "react-hot-toast";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import AssistantWidget from "@/components/assistant/AssistantWidget";
 
-const display = Bricolage_Grotesque({
+const display = Fraunces({
   variable: "--font-display",
   subsets: ["latin"],
+  display: "swap",
 });
 
-const body = Outfit({
+const body = Figtree({
   variable: "--font-body",
   subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "PizzaHub — Fresh pizza from local kitchens",
+  title: {
+    default: "Bechedaw — Buy & sell pre-owned goods in Bangladesh",
+    template: "%s | Bechedaw",
+  },
   description:
-    "PizzaHub is a pizza marketplace where customers order from independent vendors and vendors grow their pizzerias.",
+    "Bechedaw.com is a community buy and sell marketplace for pre-owned goods. Discover verified listings, pay securely in BDT via Stripe, and give products a second life.",
+  keywords: [
+    "Bechedaw",
+    "marketplace Bangladesh",
+    "buy and sell used goods",
+    "pre-owned products",
+    "second hand Dhaka",
+  ],
 };
 
-const themeScript = `(function(){try{var t=localStorage.getItem('pizzahub-theme');var d=t?t==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark');}catch(e){}})();`;
+const themeScript = `(function(){try{var t=localStorage.getItem('bechedaw-theme');var d=t?t==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark');}catch(e){}})();`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -37,12 +50,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Navbar />
         <div className="flex-1">{children}</div>
         <Footer />
+        <AssistantWidget />
         <Toaster
           position="top-center"
           toastOptions={{
             className:
               "rounded-xl border border-border bg-card px-4 py-3 text-sm text-card-foreground shadow-xl",
-            duration: 3000,
+            duration: 3200,
           }}
         />
       </body>
