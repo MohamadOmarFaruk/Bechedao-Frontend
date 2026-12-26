@@ -1,285 +1,410 @@
 "use client";
 
-import { useRef, useState } from "react";
-import Image from "next/image";
+import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
 import toast from "react-hot-toast";
 import {
   ArrowRight,
+  Check,
   Eye,
   EyeOff,
-  ImagePlus,
+  Info,
   Loader2,
   LockKeyhole,
   Mail,
-  Pizza,
+  ShoppingBag,
   Store,
-  Trash2,
   UserRound,
 } from "lucide-react";
-import { signUp } from "@/lib/auth-client";
-import { uploadImage } from "@/lib/pizzahub";
+import AuthShell from "@/components/auth/AuthShell";
+import { signIn, signUp } from "@/lib/auth-client";
+import { clearTokenCache } from "@/lib/bechedaw";
+import { dashboardHomeForRole } from "@/components/dashboard/DashboardShell";
+import { inputClass, labelClass } from "@/components/form-styles";
+import { cn } from "@/lib/utils";
 
-type Role = "customer" | "vendor";
+type SignupRole = "user" | "seller";
+
+type AuthResponse = {
+  data?: { user?: { role?: string } } | null;
+  error?: { message?: string } | null;
+};
+
+function passwordChecks(password: string) {
+  return [
+    { label: "At least 6 characters", ok: password.length >= 6 },
+    { label: "One uppercase letter", ok: /[A-Z]/.test(password) },
+    { label: "One lowercase letter", ok: /[a-z]/.test(password) },
+  ];
+}
+
+function safeNext(value: string | null) {
+  if (!value) return "";
+  return value.startsWith("/") && !value.startsWith("//") ? value : "";
+}
 
 function RegisterForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const initialRole: Role = params.get("role") === "vendor" ? "vendor" : "customer";
+  const next = safeNext(params.get("next"));
+  const initialRole: SignupRole = params.get("role") === "seller" ? "seller" : "user";
 
-  const [role, setRole] = useState<Role>(initialRole);
-  const [imageUrl, setImageUrl] = useState("");
-  const [uploading, setUploading] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [role, setRole] = useState<SignupRole>(initialRole);
+  const [name, setName] = useState("");
+  const [businessName, setBusinessName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const pickImage = () => fileRef.current?.click();
+  const busy = loading || googleLoading;
+  const checks = passwordChecks(password);
+  const passwordOk = checks.every((item) => item.ok);
 
-  const onFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-
-    if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) {
-      toast.error("Choose a JPG, PNG, WEBP or GIF image.");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Image must be 5 MB or smaller.");
-      return;
-    }
-
-    setUploading(true);
-    try {
-      const url = await uploadImage(file);
-      setImageUrl(url);
-      toast.success("Profile photo uploaded.");
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Image upload failed.",
-      );
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const name = String(form.get("name") || "").trim();
-    const email = String(form.get("email") || "").trim();
-    const password = String(form.get("password") || "");
+    if (busy) return;
+    setError(null);
 
-    if (password.length < 6 || !/[A-Z]/.test(password) || !/[a-z]/.test(password)) {
-      toast.error(
-        "Password must be at least 6 characters with an uppercase and a lowercase letter.",
-      );
+    if (name.trim().length < 2) {
+      setError("Please enter your full name.");
+      return;
+    }
+    if (role === "seller" && businessName.trim().length < 2) {
+      setError("Please enter your shop or business name.");
+      return;
+    }
+    if (!passwordOk) {
+      setError("Password must be at least 6 characters and include an uppercase and a lowercase letter.");
       return;
     }
 
     setLoading(true);
     try {
       const payload = {
-        name,
-        email,
+        name: name.trim(),
+        email: email.trim(),
         password,
         role,
-        ...(imageUrl ? { image: imageUrl } : {}),
-        callbackURL: "/login",
+        ...(role === "seller" ? { businessName: businessName.trim() } : {}),
       } as unknown as Parameters<typeof signUp.email>[0];
 
-      const { error } = await signUp.email(payload);
-      if (error) {
-        toast.error(error.message || "Could not create your account.");
+      const result = (await signUp.email(payload)) as unknown as AuthResponse;
+      if (result?.error) {
+        const message = result.error.message || "Could not create your account.";
+        setError(message);
+        toast.error(message);
         return;
       }
 
-      toast.success("Account created. Please log in.");
-      router.push("/login?callbackUrl=%2Fdashboard");
+      clearTokenCache();
+      toast.success(
+        role === "seller"
+          ? "Seller account created — complete your application to get approved."
+          : "Welcome to Bechedaw!",
+      );
+      router.replace(next || dashboardHomeForRole(role));
+      router.refresh();
     } catch {
-      toast.error("Could not create your account.");
+      setError("Could not create your account. Please try again.");
+      toast.error("Could not create your account. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
+  const google = async () => {
+    if (busy) return;
+    setGoogleLoading(true);
+    try {
+      const result = (await signIn.social({
+        provider: "google",
+        callbackURL: next || "/dashboard",
+      })) as unknown as AuthResponse;
+      if (result?.error) {
+        toast.error(result.error.message || "Google sign-up is not available right now.");
+        setGoogleLoading(false);
+      }
+    } catch {
+      toast.error("Unable to continue with Google.");
+      setGoogleLoading(false);
+    }
+  };
+
   return (
-    <main className="relative flex min-h-[80vh] items-center justify-center px-4 py-14">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_50%_at_50%_0%,rgba(239,68,68,0.15),transparent)]" />
-      <div className="relative w-full max-w-lg">
-        <div className="mb-7 text-center">
-          <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-red-500 to-red-700 text-white shadow-lg shadow-red-600/25">
-            <Pizza className="size-6" aria-hidden="true" />
+    <AuthShell
+      title="Join Bechedaw"
+      subtitle="Create a free buyer account, or open a shop and apply to sell pre-owned goods."
+      footer={
+        <>
+          Already have an account?{" "}
+          <Link
+            href={`/login${next ? `?next=${encodeURIComponent(next)}` : ""}`}
+            className="font-semibold text-primary hover:underline"
+          >
+            Sign in
+          </Link>
+        </>
+      }
+    >
+      <div className="grid grid-cols-2 gap-3" role="group" aria-label="Account type">
+        {(
+          [
+            {
+              value: "user",
+              label: "I want to buy",
+              hint: "Buyer account",
+              icon: ShoppingBag,
+            },
+            {
+              value: "seller",
+              label: "I want to sell",
+              hint: "Seller account · needs approval",
+              icon: Store,
+            },
+          ] as const
+        ).map((option) => {
+          const Icon = option.icon;
+          const selected = role === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => setRole(option.value)}
+              aria-pressed={selected}
+              className={cn(
+                "flex flex-col items-start gap-1.5 rounded-2xl border p-3.5 text-left transition",
+                selected
+                  ? "border-primary bg-primary/6 ring-2 ring-primary/25"
+                  : "border-border bg-background hover:bg-accent",
+              )}
+            >
+              <Icon
+                className={cn("size-5", selected ? "text-primary" : "text-muted-foreground")}
+                aria-hidden="true"
+              />
+              <span className="text-sm font-semibold text-foreground">{option.label}</span>
+              <span className="text-[0.68rem] leading-snug text-muted-foreground">{option.hint}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {role === "seller" && (
+        <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-marigold/40 bg-marigold/12 p-3.5 text-xs leading-relaxed text-foreground/85">
+          <Info className="mt-0.5 size-4 shrink-0 text-marigold-strong" aria-hidden="true" />
+          <span>
+            Seller accounts start as <strong className="font-semibold">pending approval</strong>.
+            After signing up you&apos;ll complete your shop details and upload a document for admin
+            review before you can publish listings.
           </span>
-          <h1 className="mt-4 text-3xl font-bold">Join PizzaHub</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Create a customer account or open your own pizza kitchen.
-          </p>
+        </div>
+      )}
+
+      <form onSubmit={submit} className="mt-5 space-y-4" noValidate>
+        {error && (
+          <div
+            role="alert"
+            className="rounded-xl border border-destructive/25 bg-destructive/8 px-3.5 py-2.5 text-sm text-destructive"
+          >
+            {error}
+          </div>
+        )}
+
+        <div className="space-y-1.5">
+          <label htmlFor="register-name" className={labelClass}>
+            Full name
+          </label>
+          <div className="relative">
+            <UserRound
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              id="register-name"
+              name="name"
+              required
+              autoComplete="name"
+              placeholder="e.g. Nusrat Jahan"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={80}
+              className={`${inputClass} h-11 pl-9`}
+            />
+          </div>
         </div>
 
-        <div className="card-surface p-6 sm:p-8">
-          <div className="grid grid-cols-2 gap-3">
-            {(
-              [
-                { value: "customer", label: "Customer", icon: UserRound, hint: "Order food" },
-                { value: "vendor", label: "Vendor", icon: Store, hint: "Sell pizza" },
-              ] as const
-            ).map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => setRole(option.value)}
-                className={`flex flex-col items-start gap-1.5 rounded-xl border p-3 text-left transition ${
-                  role === option.value
-                    ? "border-primary bg-primary/5 ring-1 ring-primary"
-                    : "border-border hover:bg-accent"
-                }`}
-              >
-                <option.icon className="size-5 text-primary" aria-hidden="true" />
-                <span className="text-sm font-semibold">{option.label}</span>
-                <span className="text-[11px] text-muted-foreground">
-                  {option.hint}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          <form onSubmit={submit} className="mt-6 space-y-4">
-            <div className="flex items-center gap-4">
-              <div className="relative size-16 shrink-0 overflow-hidden rounded-full border border-border bg-muted">
-                {imageUrl ? (
-                  <Image
-                    src={imageUrl}
-                    alt="Profile preview"
-                    fill
-                    unoptimized
-                    className="object-cover"
-                  />
-                ) : (
-                  <span className="flex size-full items-center justify-center text-muted-foreground">
-                    {uploading ? (
-                      <Loader2 className="size-5 animate-spin" />
-                    ) : (
-                      <UserRound className="size-6" aria-hidden="true" />
-                    )}
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={pickImage}
-                  disabled={uploading}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:bg-accent disabled:opacity-60"
-                >
-                  <ImagePlus className="size-3.5" aria-hidden="true" />
-                  {imageUrl ? "Change photo" : "Upload photo"}
-                </button>
-                {imageUrl && (
-                  <button
-                    type="button"
-                    onClick={() => setImageUrl("")}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-destructive hover:bg-destructive/10"
-                  >
-                    <Trash2 className="size-3.5" aria-hidden="true" />
-                    Remove
-                  </button>
-                )}
-              </div>
+        {role === "seller" && (
+          <div className="space-y-1.5">
+            <label htmlFor="register-business" className={labelClass}>
+              Shop or business name
+            </label>
+            <div className="relative">
+              <Store
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
               <input
-                ref={fileRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                onChange={onFile}
-                className="hidden"
+                id="register-business"
+                name="businessName"
+                required
+                placeholder="e.g. Dhanmondi Gadget House"
+                value={businessName}
+                onChange={(event) => setBusinessName(event.target.value)}
+                maxLength={100}
+                className={`${inputClass} h-11 pl-9`}
               />
             </div>
+          </div>
+        )}
 
-            <label className="block space-y-1.5">
-              <span className="text-sm font-medium">Full name</span>
-              <span className="relative block">
-                <UserRound className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <input
-                  name="name"
-                  required
-                  autoComplete="name"
-                  placeholder="Jane Doe"
-                  className="h-11 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm outline-none focus:border-primary"
-                />
-              </span>
-            </label>
+        <div className="space-y-1.5">
+          <label htmlFor="register-email" className={labelClass}>
+            Email address
+          </label>
+          <div className="relative">
+            <Mail
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              id="register-email"
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              className={`${inputClass} h-11 pl-9`}
+            />
+          </div>
+        </div>
 
-            <label className="block space-y-1.5">
-              <span className="text-sm font-medium">Email address</span>
-              <span className="relative block">
-                <Mail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <input
-                  name="email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  placeholder="you@example.com"
-                  className="h-11 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm outline-none focus:border-primary"
-                />
-              </span>
-            </label>
-
-            <label className="block space-y-1.5">
-              <span className="text-sm font-medium">Password</span>
-              <span className="relative block">
-                <LockKeyhole className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <input
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  required
-                  minLength={6}
-                  autoComplete="new-password"
-                  placeholder="At least 6 characters"
-                  className="h-11 w-full rounded-xl border border-border bg-background pl-9 pr-11 text-sm outline-none focus:border-primary"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((value) => !value)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </span>
-            </label>
-
+        <div className="space-y-1.5">
+          <label htmlFor="register-password" className={labelClass}>
+            Password
+          </label>
+          <div className="relative">
+            <LockKeyhole
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              id="register-password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              required
+              autoComplete="new-password"
+              placeholder="Create a strong password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              aria-describedby="register-password-rules"
+              className={`${inputClass} h-11 pr-11 pl-9`}
+            />
             <button
-              type="submit"
-              disabled={loading || uploading}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition hover:text-foreground"
             >
-              {loading ? (
-                <Loader2 className="size-4 animate-spin" />
+              {showPassword ? (
+                <EyeOff className="size-4" aria-hidden="true" />
               ) : (
-                <ArrowRight className="size-4" />
+                <Eye className="size-4" aria-hidden="true" />
               )}
-              {loading ? "Creating account…" : role === "vendor" ? "Create vendor account" : "Create account"}
             </button>
-          </form>
+          </div>
+          <ul id="register-password-rules" className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+            {checks.map((item) => (
+              <li
+                key={item.label}
+                className={cn(
+                  "inline-flex items-center gap-1 text-[0.7rem] font-medium",
+                  item.ok ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground",
+                )}
+              >
+                <Check
+                  className={cn("size-3.5", item.ok ? "opacity-100" : "opacity-35")}
+                  aria-hidden="true"
+                />
+                {item.label}
+              </li>
+            ))}
+          </ul>
+        </div>
 
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            Already have an account?{" "}
-            <Link href="/login" className="font-semibold text-primary hover:underline">
-              Log in
-            </Link>
-          </p>
+        <button
+          type="submit"
+          disabled={busy}
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:opacity-60"
+        >
+          {loading ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <ArrowRight className="size-4" aria-hidden="true" />
+          )}
+          {loading
+            ? "Creating account…"
+            : role === "seller"
+              ? "Create seller account"
+              : "Create buyer account"}
+        </button>
+      </form>
+
+      <div className="relative my-6">
+        <div className="absolute inset-0 flex items-center">
+          <div className="w-full border-t border-border" />
+        </div>
+        <div className="relative flex justify-center">
+          <span className="bg-card px-3 text-xs tracking-wide text-muted-foreground uppercase">
+            or sign up with
+          </span>
         </div>
       </div>
-    </main>
+
+      <button
+        type="button"
+        onClick={() => void google()}
+        disabled={busy}
+        className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-background text-sm font-semibold text-foreground transition hover:bg-accent disabled:opacity-60"
+      >
+        {googleLoading ? (
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <svg viewBox="0 0 24 24" className="size-4" aria-hidden="true">
+            <path
+              fill="#4285F4"
+              d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.57 5.57 0 0 1-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82Z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09A11.99 11.99 0 0 0 12 24Z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.27 14.29A7.19 7.19 0 0 1 4.89 12c0-.8.14-1.57.38-2.29V6.62H1.29A11.99 11.99 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.98-3.09Z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.69 1.29 6.62l3.98 3.09C6.22 6.86 8.87 4.75 12 4.75Z"
+            />
+          </svg>
+        )}
+        Continue with Google
+      </button>
+    </AuthShell>
   );
 }
 
 export default function RegisterPage() {
   return (
-    <Suspense fallback={<div className="py-24 text-center text-sm text-muted-foreground">Loading…</div>}>
+    <Suspense
+      fallback={<div className="py-24 text-center text-sm text-muted-foreground">Loading…</div>}
+    >
       <RegisterForm />
     </Suspense>
   );
