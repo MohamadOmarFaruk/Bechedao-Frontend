@@ -5,7 +5,7 @@ repository is the **Next.js frontend**: the public marketplace, the buyer / sell
 dashboards and the Better Auth layer (MongoDB adapter) that signs users in. All marketplace data,
 business rules and payment verification live in the Express API in the backend repository.
 
-- **Live app:** add the deployed URL here after deployment
+- **Live app:** https://bechedao-frontend.vercel.app
 - **Frontend repository:** https://github.com/MohamadOmarFaruk/Bechedao-Frontend
 - **Backend repository:** https://github.com/MohamadOmarFaruk/Bechedao-Backend
 
