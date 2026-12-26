@@ -4,43 +4,12 @@ import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
-import {
-  ArrowRight,
-  Eye,
-  EyeOff,
-  Loader2,
-  LockKeyhole,
-  Mail,
-  ShieldCheck,
-  Store,
-  UserRound,
-} from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2, LockKeyhole, Mail } from "lucide-react";
 import AuthShell from "@/components/auth/AuthShell";
 import { signIn } from "@/lib/auth-client";
 import { api, clearTokenCache, type User } from "@/lib/bechedaw";
 import { dashboardHomeForRole } from "@/components/dashboard/DashboardShell";
 import { inputClass, labelClass } from "@/components/form-styles";
-
-const DEMO_ACCOUNTS = [
-  {
-    label: "Admin",
-    email: "admin@bechedaw.com",
-    password: "Admin@123",
-    icon: ShieldCheck,
-  },
-  {
-    label: "Seller",
-    email: "seller@bechedaw.com",
-    password: "Seller@123",
-    icon: Store,
-  },
-  {
-    label: "Buyer",
-    email: "buyer@bechedaw.com",
-    password: "Buyer@123",
-    icon: UserRound,
-  },
-];
 
 type AuthResponse = {
   data?: { user?: { role?: string } } | null;
@@ -120,12 +89,6 @@ function LoginForm() {
       toast.error("Unable to sign in with Google.");
       setGoogleLoading(false);
     }
-  };
-
-  const fillDemo = (account: (typeof DEMO_ACCOUNTS)[number]) => {
-    setEmail(account.email);
-    setPassword(account.password);
-    toast.success(`${account.label} demo credentials filled — press Sign in.`);
   };
 
   return (
@@ -263,34 +226,6 @@ function LoginForm() {
         )}
         Continue with Google
       </button>
-
-      <div className="mt-7 rounded-2xl border border-dashed border-border bg-muted/40 p-4">
-        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          Try a demo account
-        </p>
-        <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
-          {DEMO_ACCOUNTS.map((account) => {
-            const Icon = account.icon;
-            return (
-              <button
-                key={account.email}
-                type="button"
-                onClick={() => fillDemo(account)}
-                className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left text-xs font-semibold text-foreground transition hover:border-primary/40 hover:bg-accent"
-                title={`${account.email} / ${account.password}`}
-              >
-                <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                <span>
-                  {account.label}
-                  <span className="block text-[0.65rem] font-normal text-muted-foreground">
-                    Click to fill
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
     </AuthShell>
   );
 }
