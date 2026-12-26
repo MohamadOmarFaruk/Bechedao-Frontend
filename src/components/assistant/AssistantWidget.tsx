@@ -48,16 +48,34 @@ function newId() {
 }
 
 function renderInline(text: string) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((part, index) =>
-    part.startsWith("**") && part.endsWith("**") ? (
-      <strong key={index} className="font-semibold text-foreground">
-        {part.slice(2, -2)}
-      </strong>
-    ) : (
-      <span key={index}>{part}</span>
-    ),
-  );
+  const parts = text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\([^)\s]+\))/g);
+  return parts.map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return (
+        <strong key={index} className="font-semibold text-foreground">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(part);
+    if (link) {
+      const [, label, href] = link;
+      if (href.startsWith("/") || href.startsWith("https://")) {
+        return (
+          <Link
+            key={index}
+            href={href}
+            onClick={() => window.dispatchEvent(new Event("bechedaw:assistant-close"))}
+            className="font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
+          >
+            {label}
+          </Link>
+        );
+      }
+      return <span key={index}>{label}</span>;
+    }
+    return <span key={index}>{part}</span>;
+  });
 }
 
 export default function AssistantWidget() {
@@ -90,8 +108,13 @@ export default function AssistantWidget() {
       setOpen(true);
       checkHealth();
     };
+    const onClose = () => setOpen(false);
     window.addEventListener("bechedaw:assistant-open", onOpen);
-    return () => window.removeEventListener("bechedaw:assistant-open", onOpen);
+    window.addEventListener("bechedaw:assistant-close", onClose);
+    return () => {
+      window.removeEventListener("bechedaw:assistant-open", onOpen);
+      window.removeEventListener("bechedaw:assistant-close", onClose);
+    };
   }, [checkHealth]);
 
   useEffect(() => {
