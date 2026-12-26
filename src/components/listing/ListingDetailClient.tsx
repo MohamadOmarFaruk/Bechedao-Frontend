@@ -23,6 +23,7 @@ import {
   RefreshCw,
   ShieldCheck,
   ShoppingBag,
+  ShoppingCart,
   Sparkles,
   Store,
   Tag,
@@ -42,10 +43,12 @@ import {
   formatDate,
   formatNumber,
   money,
+  notifyCartUpdated,
   notifyWishlistUpdated,
   startCheckout,
   type ListingDetails,
   type Order,
+  type Paged,
 } from "@/lib/bechedaw";
 import { cn } from "@/lib/utils";
 
@@ -59,6 +62,8 @@ export default function ListingDetailClient({ listingId }: { listingId: string }
   const [loadError, setLoadError] = useState<{ message: string; notFound: boolean } | null>(null);
   const [activeImage, setActiveImage] = useState(0);
   const [buying, setBuying] = useState(false);
+  const [addingToCart, setAddingToCart] = useState(false);
+  const [inCart, setInCart] = useState(false);
   const [wishlisted, setWishlisted] = useState(false);
   const [wishlistBusy, setWishlistBusy] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
@@ -103,6 +108,78 @@ export default function ListingDetailClient({ listingId }: { listingId: string }
     };
   }, [session?.user, listingId]);
 
+  // Is this listing already reserved in the signed-in buyer's cart?
+  useEffect(() => {
+    let cancelled = false;
+    if (!session?.user) {
+      setInCart(false);
+      return;
+    }
+    api<Paged<Order>>("/api/orders/my?status=pending&limit=50")
+      .then((res) => {
+        if (cancelled) return;
+        setInCart(
+          (res.data || []).some(
+            (order) =>
+              order.listingId === listingId &&
+              order.status === "pending" &&
+              order.paymentStatus === "unpaid",
+          ),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user, listingId, reloadTick]);
+
+  const addToCart = async () => {
+    if (!listing || addingToCart) return;
+    if (!session?.user) {
+      toast("Sign in to add items to your cart.");
+      router.push(`/login?next=${encodeURIComponent(`/listings/${listingId}`)}`);
+      return;
+    }
+    setAddingToCart(true);
+    try {
+      await api<{ data: Order }>("/api/orders", {
+        method: "POST",
+        body: JSON.stringify({ listingId: listing.id }),
+      });
+      setInCart(true);
+      notifyCartUpdated();
+      toast.success("Added to cart. Pay from your cart whenever you are ready.");
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "LISTING_RESERVED") {
+        // The listing may already be reserved by this buyer's own cart item.
+        try {
+          const mine = await api<Paged<Order>>("/api/orders/my?status=pending&limit=50");
+          const already = (mine.data || []).some(
+            (order) =>
+              order.listingId === listing.id &&
+              order.status === "pending" &&
+              order.paymentStatus === "unpaid",
+          );
+          if (already) {
+            setInCart(true);
+            notifyCartUpdated();
+            toast("This item is already in your cart.");
+          } else {
+            toast.error("Someone else is currently checking out this item. Please try again later.");
+          }
+        } catch {
+          toast.error("This item is already reserved by another order.");
+        }
+      } else if (err instanceof ApiError) {
+        toast.error(err.message);
+      } else {
+        toast.error(errorMessage(err, "Could not add this item to your cart."));
+      }
+    } finally {
+      setAddingToCart(false);
+    }
+  };
+
   const toggleWishlist = async () => {
     if (!session?.user) {
       toast("Sign in to save items to your wishlist.");
@@ -142,6 +219,26 @@ export default function ListingDetailClient({ listingId }: { listingId: string }
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.code === "LISTING_RESERVED") {
+          // If the reservation is this buyer's own cart item, send them to their cart to pay.
+          try {
+            const mine = await api<Paged<Order>>("/api/orders/my?status=pending&limit=50");
+            const already = (mine.data || []).some(
+              (order) =>
+                order.listingId === listing.id &&
+                order.status === "pending" &&
+                order.paymentStatus === "unpaid",
+            );
+            if (already) {
+              setInCart(true);
+              notifyCartUpdated();
+              toast("This item is already in your cart. Opening your cart to complete payment.");
+              setBuying(false);
+              router.push("/dashboard/user/cart");
+              return;
+            }
+          } catch {
+            // fall through to the generic reserved message
+          }
           toast.error("Someone already has an active order for this listing. Try again later.");
         } else if (err.status === 409) {
           toast.error("This listing is no longer available.");
@@ -248,6 +345,7 @@ export default function ListingDetailClient({ listingId }: { listingId: string }
             : `Buy now · ${money(listing.price)}`;
 
   const buyDisabled = buying || !isLive || isOwner || isAdmin;
+  const canAddToCart = isLive && !isOwner && !isAdmin;
 
   return (
     <div className="container-page py-6 lg:py-10">
@@ -454,6 +552,31 @@ export default function ListingDetailClient({ listingId }: { listingId: string }
                 )}
                 {buyLabel}
               </button>
+
+              {canAddToCart &&
+                (inCart ? (
+                  <Link
+                    href="/dashboard/user/cart"
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-6 text-sm font-semibold text-primary transition hover:border-primary/50 hover:bg-primary/10"
+                  >
+                    <ShoppingCart className="size-4" aria-hidden="true" />
+                    In your cart — view cart
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void addToCart()}
+                    disabled={addingToCart}
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-primary/30 bg-card px-6 text-sm font-semibold text-primary transition hover:border-primary/50 hover:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {addingToCart ? (
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <ShoppingCart className="size-4" aria-hidden="true" />
+                    )}
+                    {addingToCart ? "Adding to cart…" : "Add to cart"}
+                  </button>
+                ))}
 
               <button
                 type="button"
