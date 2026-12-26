@@ -1,12 +1,12 @@
 import { createAuthClient } from "better-auth/react";
 import { jwtClient } from "better-auth/client/plugins";
 
-export const API_URL = (
-  process.env.NEXT_PUBLIC_APP_API_URL || "http://localhost:5000"
-).replace(/\/$/, "");
-
+/**
+ * Same-origin Better Auth client (the auth server runs in this Next.js app).
+ * The jwtClient plugin exposes /token, which mints the short-lived JWT that
+ * the Express API verifies through JWKS.
+ */
 export const authClient = createAuthClient({
-  baseURL: API_URL,
   plugins: [jwtClient()],
 });
 
@@ -17,6 +17,8 @@ export type SessionUser = {
   name: string;
   email: string;
   image?: string | null;
-  role?: string;
-  premium?: boolean;
+  role?: "admin" | "user" | "seller" | string;
+  sellerStatus?: "pending" | "approved" | "rejected" | null;
+  businessName?: string;
+  isBanned?: boolean;
 };
