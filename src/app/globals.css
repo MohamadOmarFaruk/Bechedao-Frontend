@@ -10,6 +10,11 @@
   --font-sans: var(--font-body);
   --font-mono: ui-monospace, monospace;
   --font-heading: var(--font-display);
+  --color-marigold: var(--marigold);
+  --color-marigold-strong: var(--marigold-strong);
+  --color-forest: var(--forest);
+  --color-forest-2: var(--forest-2);
+  --color-rice: var(--rice);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -37,83 +42,107 @@
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-xl: calc(var(--radius) * 1.35);
+  --radius-2xl: calc(var(--radius) * 1.7);
+  --radius-3xl: calc(var(--radius) * 2.1);
 }
 
+/*
+ * Bechedaw identity — forest green, marigold and rice-paper mist.
+ * Chosen for a Bangladeshi community marketplace: deep shobuj (green) for
+ * trust, marigold for the warmth of a market stall, mist for breathing room.
+ */
 :root {
-  --background: oklch(0.985 0.008 60);
-  --foreground: oklch(0.22 0.03 30);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.03 30);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.03 30);
-  --primary: oklch(0.55 0.21 27);
-  --primary-foreground: oklch(0.99 0.01 60);
-  --secondary: oklch(0.96 0.015 55);
-  --secondary-foreground: oklch(0.28 0.04 30);
-  --muted: oklch(0.955 0.012 55);
-  --muted-foreground: oklch(0.5 0.02 40);
-  --accent: oklch(0.94 0.04 55);
-  --accent-foreground: oklch(0.3 0.05 30);
-  --destructive: oklch(0.55 0.22 27);
-  --border: oklch(0.9 0.015 50);
-  --input: oklch(0.92 0.012 50);
-  --ring: oklch(0.55 0.21 27);
-  --radius: 0.85rem;
-  --sidebar: oklch(0.99 0.006 60);
-  --sidebar-foreground: oklch(0.24 0.03 30);
-  --sidebar-primary: oklch(0.55 0.21 27);
-  --sidebar-primary-foreground: oklch(0.99 0.01 60);
-  --sidebar-accent: oklch(0.95 0.03 55);
-  --sidebar-accent-foreground: oklch(0.3 0.05 30);
-  --sidebar-border: oklch(0.91 0.015 50);
-  --sidebar-ring: oklch(0.55 0.21 27);
+  --background: #f4f6ef;
+  --foreground: #13231c;
+  --card: #ffffff;
+  --card-foreground: #13231c;
+  --popover: #ffffff;
+  --popover-foreground: #13231c;
+  --primary: #1b5e43;
+  --primary-foreground: #f7fbf4;
+  --secondary: #e7eee2;
+  --secondary-foreground: #17352a;
+  --muted: #e9eee4;
+  --muted-foreground: #56695e;
+  --accent: #fbead0;
+  --accent-foreground: #4a2f07;
+  --destructive: #bf3b2f;
+  --border: #dbe3d5;
+  --input: #d3ddcc;
+  --ring: #1b5e43;
+  --radius: 0.95rem;
+  --marigold: #e9a23b;
+  --marigold-strong: #b9721a;
+  --forest: #0f3b2c;
+  --forest-2: #17493a;
+  --rice: #fbf8ef;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #13231c;
+  --sidebar-primary: #1b5e43;
+  --sidebar-primary-foreground: #f7fbf4;
+  --sidebar-accent: #fdf1dc;
+  --sidebar-accent-foreground: #4a2f07;
+  --sidebar-border: #dbe3d5;
+  --sidebar-ring: #1b5e43;
 }
 
 .dark {
-  --background: oklch(0.16 0.012 40);
-  --foreground: oklch(0.96 0.01 60);
-  --card: oklch(0.21 0.015 35);
-  --card-foreground: oklch(0.96 0.01 60);
-  --popover: oklch(0.21 0.015 35);
-  --popover-foreground: oklch(0.96 0.01 60);
-  --primary: oklch(0.64 0.19 27);
-  --primary-foreground: oklch(0.16 0.012 40);
-  --secondary: oklch(0.26 0.02 35);
-  --secondary-foreground: oklch(0.96 0.01 60);
-  --muted: oklch(0.25 0.018 35);
-  --muted-foreground: oklch(0.72 0.02 55);
-  --accent: oklch(0.3 0.04 35);
-  --accent-foreground: oklch(0.96 0.01 60);
-  --destructive: oklch(0.63 0.2 27);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.64 0.19 27);
-  --sidebar: oklch(0.19 0.014 35);
-  --sidebar-foreground: oklch(0.94 0.01 60);
-  --sidebar-primary: oklch(0.64 0.19 27);
-  --sidebar-primary-foreground: oklch(0.16 0.012 40);
-  --sidebar-accent: oklch(0.28 0.03 35);
-  --sidebar-accent-foreground: oklch(0.96 0.01 60);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.64 0.19 27);
+  --background: #0a1c16;
+  --foreground: #eaf2ea;
+  --card: #10271e;
+  --card-foreground: #eaf2ea;
+  --popover: #10271e;
+  --popover-foreground: #eaf2ea;
+  --primary: #53b589;
+  --primary-foreground: #05150f;
+  --secondary: #173126;
+  --secondary-foreground: #e4efe6;
+  --muted: #152c22;
+  --muted-foreground: #9db3a6;
+  --accent: #24382c;
+  --accent-foreground: #f6e4c2;
+  --destructive: #e0685c;
+  --border: #244136;
+  --input: #2a4a3d;
+  --ring: #53b589;
+  --marigold: #f0ae4c;
+  --marigold-strong: #f6be68;
+  --forest: #0b241c;
+  --forest-2: #12382b;
+  --rice: #12271f;
+  --sidebar: #0e231b;
+  --sidebar-foreground: #e4efe6;
+  --sidebar-primary: #53b589;
+  --sidebar-primary-foreground: #05150f;
+  --sidebar-accent: #1d3a2d;
+  --sidebar-accent-foreground: #f6e4c2;
+  --sidebar-border: #244136;
+  --sidebar-ring: #53b589;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    scroll-behavior: smooth;
+  }
   body {
     @apply bg-background text-foreground;
+    font-feature-settings: "ss01" on, "cv11" on;
   }
   h1,
   h2,
   h3,
   h4 {
-    font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-display), ui-serif, Georgia, serif;
     letter-spacing: -0.02em;
+    font-optical-sizing: auto;
+  }
+  ::selection {
+    background: var(--marigold);
+    color: #13231c;
   }
 }
 
@@ -128,10 +157,52 @@
   border-radius: var(--radius-xl);
   border: 1px solid var(--border);
   background: var(--card);
-  box-shadow: 0 1px 2px oklch(0 0 0 / 6%);
+  box-shadow: 0 1px 2px rgb(15 59 44 / 0.05);
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @utility focus-ring {
   outline: 2px solid transparent;
   outline-offset: 2px;
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Soft market-day backdrop used behind the hero and CTA bands. */
+@utility hero-mesh {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(60rem 28rem at 88% -12%, color-mix(in oklab, var(--marigold) 26%, transparent), transparent 62%),
+    radial-gradient(48rem 26rem at -8% 8%, color-mix(in oklab, var(--primary) 16%, transparent), transparent 60%);
+}
+
+@utility dot-grid {
+  background-image: radial-gradient(color-mix(in oklab, var(--foreground) 13%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Price-tag shape: rounded card with a punched hole accent. */
+@utility price-tag {
+  position: relative;
+  border-radius: 1.1rem 1.1rem 1.1rem 0.35rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
